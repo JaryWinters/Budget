@@ -1,0 +1,111 @@
+/* Grootboek — dataview.js
+   Everything in Grootboek lives in this browser's localStorage — there is no server.
+   This page is the safety net: export a backup, restore one, or start over. */
+(function () {
+  "use strict";
+
+  function setTopbar() {
+    document.getElementById("page-subtitle").textContent = "Al je gegevens staan enkel lokaal in deze browser \u2014 maak hier een back-up.";
+    document.getElementById("topbar-actions").innerHTML = "";
+  }
+
+  function render(container) {
+    setTopbar();
+    var d = Store.get();
+    var bankCount = d.accounts.bank.transactions.length;
+    var mvCount = d.accounts.mealvoucher.transactions.length;
+    var sizeKb = Math.round((JSON.stringify(d).length / 1024) * 10) / 10;
+
+    container.innerHTML =
+      '<div class="card" style="border-color:var(--forest);">' +
+      '<div class="flex gap-10" style="align-items:flex-start;">' + Icon("info") +
+      '<p class="text-sm" style="margin:0;">Grootboek draait volledig in je browser: er is geen server en niets wordt ergens geüpload. ' +
+      'Dat betekent ook dat je gegevens \u00e9\u00e9n apparaat/browser niet verlaten, tenzij je zelf een back-up maakt. Maak regelmatig een back-up, ' +
+      'zeker voor je van toestel wisselt of je browsergegevens wist.</p></div></div>' +
+
+      '<div class="grid-2 mt-14">' +
+      '<div class="card">' +
+      '<div class="section-head"><h2>Back-up maken</h2></div>' +
+      '<div class="grid-3" style="grid-template-columns:repeat(3,1fr);">' +
+      statTile("Banktransacties", bankCount) + statTile("Maaltijdcheques", mvCount) + statTile("Grootte", sizeKb + " kB") +
+      '</div>' +
+      '<button class="btn btn-primary btn-block mt-14" id="btn-export">' + Icon("download") + ' Exporteer back-up (.json)</button>' +
+      '</div>' +
+      '<div class="card">' +
+      '<div class="section-head"><h2>Back-up terugzetten</h2></div>' +
+      '<p class="text-sm text-soft">Kies een eerder geëxporteerd back-upbestand. Dit vervangt al je huidige gegevens in deze browser.</p>' +
+      '<input type="file" id="import-file" accept=".json,application/json" style="display:none;">' +
+      '<button class="btn btn-secondary btn-block mt-8" id="btn-import">' + Icon("upload") + ' Kies back-upbestand\u2026</button>' +
+      '</div></div>' +
+
+      '<div class="card mt-14" style="border-color:var(--clay);">' +
+      '<div class="section-head"><div><h2 style="color:var(--clay);">Gevarenzone</h2><div class="hint">Dit kan niet ongedaan worden gemaakt.</div></div></div>' +
+      '<button class="btn btn-danger" id="btn-reset">' + Icon("trash") + ' Alle gegevens wissen</button>' +
+      '</div>';
+
+    container.querySelector("#btn-export").addEventListener("click", exportBackup);
+    var fileInput = container.querySelector("#import-file");
+    container.querySelector("#btn-import").addEventListener("click", function () { fileInput.click(); });
+    fileInput.addEventListener("change", function () {
+      if (fileInput.files[0]) importBackup(fileInput.files[0], container);
+    });
+    container.querySelector("#btn-reset").addEventListener("click", function () {
+      UI.confirmDialog({
+        title: "Alle gegevens wissen?",
+        message: "Alle transacties, categorie\u00ebn, budgetten en spaarpotjes worden definitief verwijderd uit deze browser. Maak eerst een back-up als je twijfelt.",
+        danger: true, okLabel: "Ja, alles wissen"
+      }).then(function (ok) {
+        if (!ok) return;
+        Store.reset();
+        UI.toast("Alle gegevens gewist.");
+        App.state.month = Util.currentMonthKey();
+        App.navigate("dashboard");
+      });
+    });
+  }
+
+  function statTile(label, value) {
+    return '<div class="stat-tile"><div class="stat-label">' + label + '</div><div class="stat-value" style="font-size:17px;">' + value + "</div></div>";
+  }
+
+  function exportBackup() {
+    var d = Store.get();
+    var blob = new Blob([JSON.stringify(d, null, 2)], { type: "application/json" });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    var stamp = Util.todayISO();
+    a.href = url;
+    a.download = "grootboek-backup-" + stamp + ".json";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+    UI.toast("Back-up gedownload.");
+  }
+
+  function importBackup(file, container) {
+    var reader = new FileReader();
+    reader.onload = function () {
+      var parsed;
+      try {
+        parsed = JSON.parse(reader.result);
+      } catch (e) {
+        UI.toast("Dit bestand is geen geldige back-up.");
+        return;
+      }
+      UI.confirmDialog({
+        title: "Back-up terugzetten?",
+        message: "Je huidige gegevens in deze browser worden overschreven met de inhoud van dit back-upbestand.",
+        danger: true, okLabel: "Terugzetten"
+      }).then(function (ok) {
+        if (!ok) return;
+        Store.replaceAll(parsed);
+        UI.toast("Back-up teruggezet.");
+        App.refreshCurrentPage();
+      });
+    };
+    reader.readAsText(file);
+  }
+
+  window.DataView = { render: render };
+})();

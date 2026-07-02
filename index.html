@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Grootboek — persoonlijk budget</title>
+<meta name="description" content="Volg je uitgaven, maaltijdcheques, maandbudget en spaarpotjes op één plek. Alles blijft lokaal in je browser.">
+<meta name="theme-color" content="#1B4B43">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22><rect width=%2224%22 height=%2224%22 rx=%225%22 fill=%22%231B4B43%22/><path d=%22M6 7h12M6 12h12M6 17h8%22 stroke=%22%23F1EFE6%22 stroke-width=%222%22 stroke-linecap=%22round%22/></svg>">
+<link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+<a href="#content" class="skip-link">Ga naar inhoud</a>
+<div id="app">
+  <nav class="sidebar" aria-label="Hoofdnavigatie">
+    <div class="brand"><span class="brand-mark">GB</span> Grootboek</div>
+    <ul class="nav-list" id="sidebar-nav"></ul>
+    <div class="sidebar-foot">
+      <button class="theme-toggle" id="theme-toggle" aria-label="Thema wisselen">
+        <span id="theme-toggle-icon" style="display:flex;"></span> Thema
+      </button>
+    </div>
+  </nav>
+
+  <div class="main">
+    <header class="topbar">
+      <div>
+        <h1 id="page-title">Overzicht</h1>
+        <div class="topbar-sub" id="page-subtitle"></div>
+      </div>
+      <div class="topbar-actions" id="topbar-actions"></div>
+    </header>
+    <main class="content" id="content" tabindex="-1"></main>
+  </div>
+
+  <nav class="tabbar" id="tabbar" aria-label="Hoofdnavigatie (mobiel)"></nav>
+</div>
+
+<div id="toast-region" aria-live="polite"></div>
+
+<script src="js/vendor/papaparse.min.js"></script>
+<script src="js/utils.js"></script>
+<script src="js/icons.js"></script>
+<script src="js/store.js"></script>
+<script src="js/categories.js"></script>
+<script src="js/transactions.js"></script>
+<script src="js/csv.js"></script>
+<script src="js/budget.js"></script>
+<script src="js/savings.js"></script>
+<script src="js/charts.js"></script>
+<script src="js/ui-common.js"></script>
+<script src="js/views/txn-shared.js"></script>
+<script src="js/views/csvwizard.js"></script>
+<script src="js/views/dashboard.js"></script>
+<script src="js/views/txnview.js"></script>
+<script src="js/views/budgetview.js"></script>
+<script src="js/views/savingsview.js"></script>
+<script src="js/views/categoriesview.js"></script>
+<script src="js/views/dataview.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
