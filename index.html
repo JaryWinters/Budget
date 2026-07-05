@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Grootboek — persoonlijk budget</title>
-<meta name="description" content="Volg je uitgaven, maaltijdcheques, maandbudget en spaarpotjes op één plek. Alles blijft lokaal in je browser.">
+<meta name="description" content="Volg je uitgaven, maaltijdcheques, maandbudget en spaarpotjes op één plek. Werkt standaard volledig lokaal in je browser, met optionele synchronisatie via je eigen Google Sheet.">
 <meta name="theme-color" content="#1B4B43">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22><rect width=%2224%22 height=%2224%22 rx=%225%22 fill=%22%231B4B43%22/><path d=%22M6 7h12M6 12h12M6 17h8%22 stroke=%22%23F1EFE6%22 stroke-width=%222%22 stroke-linecap=%22round%22/></svg>">
 <link rel="stylesheet" href="css/styles.css">
@@ -16,6 +16,9 @@
     <div class="brand"><span class="brand-mark">GB</span> Grootboek</div>
     <ul class="nav-list" id="sidebar-nav"></ul>
     <div class="sidebar-foot">
+      <button class="theme-toggle" id="sync-indicator" aria-label="Synchronisatiestatus" title="Cloudsync is uit" style="display:none;">
+        <span id="sync-indicator-icon" style="display:flex;"></span> <span id="sync-indicator-label">Sync</span>
+      </button>
       <button class="theme-toggle" id="theme-toggle" aria-label="Thema wisselen">
         <span id="theme-toggle-icon" style="display:flex;"></span> Thema
       </button>
@@ -42,6 +45,7 @@
 <script src="js/utils.js"></script>
 <script src="js/icons.js"></script>
 <script src="js/store.js"></script>
+<script src="js/sheetsSync.js"></script>
 <script src="js/categories.js"></script>
 <script src="js/transactions.js"></script>
 <script src="js/csv.js"></script>

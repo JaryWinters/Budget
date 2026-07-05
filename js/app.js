@@ -84,11 +84,32 @@
     });
   }
 
+  var SYNC_ICONS = { syncing: "refresh", synced: "check", error: "alert", offline: "alert" };
+  var SYNC_LABELS = { syncing: "Synchroniseren\u2026", synced: "Gesynchroniseerd", error: "Sync mislukt", offline: "Offline" };
+
+  function wireSyncIndicator() {
+    var btn = document.getElementById("sync-indicator");
+    if (!window.SheetsSync) return;
+    btn.addEventListener("click", function () { navigate("data"); });
+    function refresh(status) {
+      if (!SheetsSync.isEnabled()) { btn.style.display = "none"; return; }
+      btn.style.display = "";
+      var s = status || "synced";
+      document.getElementById("sync-indicator-icon").innerHTML = Icon(SYNC_ICONS[s] || "check");
+      document.getElementById("sync-indicator-label").textContent = SYNC_LABELS[s] || "Sync";
+      btn.title = "Cloudsync (Google Sheets): " + (SYNC_LABELS[s] || s);
+      btn.classList.toggle("sync-error", s === "error" || s === "offline");
+    }
+    window.addEventListener("sync:status", function (e) { refresh(e.detail && e.detail.status); });
+    refresh(SheetsSync.isEnabled() ? "synced" : null);
+  }
+
   function boot() {
     Store.load();
     var d = Store.get();
     applyTheme(d.settings.theme || "auto");
     wireThemeToggle();
+    wireSyncIndicator();
 
     var hashRoute = location.hash.replace("#", "");
     if (hashRoute && routeById(hashRoute)) state.route = hashRoute;
@@ -104,6 +125,12 @@
     window.addEventListener("store:saveerror", function () {
       UI.toast("Opslaan mislukt \u2014 mogelijk is de opslagruimte van je browser vol.");
     });
+
+    if (window.SheetsSync && SheetsSync.isEnabled()) {
+      SheetsSync.syncOnLoad().then(function (result) {
+        if (result && result.adopted === "remote") refreshCurrentPage();
+      });
+    }
   }
 
   window.App = {

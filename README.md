@@ -51,16 +51,42 @@ en open dan `http://localhost:8000` in je browser.
 
 ## Belangrijk: waar staan je gegevens?
 
-Alles — transacties, categorieën, budgetten, spaarpotjes — wordt lokaal opgeslagen in
-de browser die je gebruikt, op het toestel dat je gebruikt. Er is bewust geen server
-en geen login, dus:
+Standaard wordt alles — transacties, categorieën, budgetten, spaarpotjes — lokaal
+opgeslagen in de browser die je gebruikt, op het toestel dat je gebruikt. Er is
+bewust geen verplichte server en geen login, dus:
 
-- Je gegevens verlaten je apparaat nooit vanzelf.
+- Je gegevens verlaten je apparaat niet vanzelf.
 - Wissel je van browser, toestel, of wis je je browsergegevens, dan ben je alles kwijt
-  **tenzij** je eerst een back-up maakt.
+  **tenzij** je eerst een back-up maakt, of hieronder cloudsync inschakelt.
 - Ga daarom naar **Gegevens** in de app en klik regelmatig op **"Exporteer back-up"**.
   Dat bestand (`.json`) kan je bij **"Back-up terugzetten"** weer inladen, ook op een
   ander toestel.
+
+### Optioneel: synchroniseren tussen toestellen via Google Sheets
+
+Wil je Grootboek op meerdere toestellen (ook je telefoon) gebruiken met
+automatisch bijgewerkte gegevens, dan kan je cloudsync inschakelen. Je
+gegevens komen dan in een Google Sheet **die van jou blijft** — geen
+Anthropic-, Grootboek- of andere externe server, gewoon jouw eigen Google-
+account. Dat is een bewuste architecturale keuze: geen zware Google
+Cloud/OAuth-opzet, wel een echte breuk met "mijn gegevens verlaten dit
+apparaat nooit" zodra je het inschakelt.
+
+Zie **[`google-sheets-sync/INSTALLATIE.md`](google-sheets-sync/INSTALLATIE.md)**
+voor de stap-voor-stap-opzet (~5 minuten, eenmalig). Kort samengevat:
+
+1. Maak een lege Google Sheet.
+2. Plak `google-sheets-sync/Code.gs` in **Extensies → Apps Script** van die Sheet.
+3. Verzin een eigen geheime code en vul die in het script in.
+4. Publiceer als "web-app" en kopieer de URL.
+5. Vul die URL + je geheime code in bij **Gegevens → Cloudsynchronisatie** in Grootboek.
+
+Elk tabblad in de Sheet komt overeen met een onderdeel van de app (transacties,
+categorieën, budgetten, spaarpotjes, ...) — je kan je gegevens dus ook gewoon
+in Sheets bekijken. Het is wel "laatste wijziging wint": er is geen
+samenvoeging van gelijktijdige wijzigingen op twee toestellen, en handmatige
+bewerkingen in de Sheet zelf worden bij de volgende sync vanuit de app
+overschreven.
 
 ## Over het CSV-importeren
 
@@ -96,7 +122,8 @@ zelf beheer je via **Categorieën** in de zijbalk.
 ## Bekende beperkingen (eerste versie)
 
 - Geen automatische wisselkoers-ondersteuning — alles gaat uit van euro's.
-- Geen automatische sync tussen apparaten (zie back-up hierboven).
+- Automatische sync tussen apparaten kan optioneel via Google Sheets (zie hierboven),
+  maar is "laatste wijziging wint" — geen samenvoeging van gelijktijdige bewerkingen.
 - CSV-herkenning is heuristisch; voor ongewone exportformaten kan de eerste koppeling
   handmatig bijgesteld moeten worden (eenmalig).
 

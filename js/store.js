@@ -1,6 +1,8 @@
 /* Grootboek — store.js
    LocalStorage-backed data layer. Single source of truth for app state.
-   Everything lives in the browser (no server) — see Data-pagina for backup/export. */
+   Alles staat standaard lokaal (geen verplichte server). Optioneel kan
+   sheetsSync.js deze data synchroniseren met een Google Sheet — zie
+   Gegevens-pagina voor die instelling. */
 (function () {
   "use strict";
 
@@ -32,7 +34,11 @@
       months: {},
       savings: { balance: 0, balanceHistory: [], jars: [] },
       csvProfiles: [],
-      settings: { theme: "auto", onboarded: false }
+      settings: { theme: "auto", onboarded: false },
+      // Tijdstip (ISO) van de laatste lokale wijziging. Wordt gebruikt door de
+      // optionele Google Sheets-synchronisatie om te bepalen of de lokale cache
+      // dan wel de Sheet de nieuwste versie bevat ("laatste wijziging wint").
+      lastModified: ""
     };
   }
 
@@ -66,12 +72,14 @@
     if (!d.savings.balanceHistory) d.savings.balanceHistory = [];
     d.csvProfiles = parsed.csvProfiles || [];
     d.settings = Object.assign({ theme: "auto", onboarded: false }, parsed.settings || {});
+    d.lastModified = parsed.lastModified || "";
     return d;
   }
 
   var saveTimer = null;
   function save() {
     try {
+      data.lastModified = new Date().toISOString();
       localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
       window.dispatchEvent(new CustomEvent("store:changed"));
     } catch (e) {

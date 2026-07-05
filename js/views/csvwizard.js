@@ -24,7 +24,9 @@
       "<div><strong>Sleep je CSV-bestand hierheen</strong><br><span class='text-sm'>of klik om te kiezen \u2014 export van je bank of maaltijdchequekaart</span></div>" +
       '<input type="file" id="file-input" accept=".csv,text/csv" style="display:none;">' +
       "</div>" +
-      '<p class="help-text mt-14">Je gegevens verlaten je apparaat niet: alles wordt lokaal in je browser verwerkt.</p>'
+      '<p class="help-text mt-14">' + (window.SheetsSync && SheetsSync.isEnabled()
+        ? "Cloudsync staat aan: dit bestand wordt na import verwerkt tot transacties die (net als je andere gegevens) meesynchroniseren naar je eigen Google Sheet."
+        : "Je gegevens verlaten je apparaat niet: alles wordt lokaal in je browser verwerkt.") + "</p>"
     );
   }
 

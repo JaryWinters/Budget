@@ -98,7 +98,7 @@
   --paper-sunk: #131A15;
   --ink: #EDEAE0;
   --ink-soft: #A8B4A6;
-  --ink-faint: #6C7A6C;
+  --ink-faint: #8B9987;
   --forest: #6FBFA8;
   --forest-dark: #8FD4BE;
   --moss: #7EBB8A;
@@ -107,8 +107,8 @@
   --clay-bg: #3A2620;
   --gold: #E0B85B;
   --gold-bg: #362B15;
-  --line: #33402F;
-  --line-strong: #445040;
+  --line: #65795E;
+  --line-strong: #788D6E;
   --shadow-card: 0 1px 2px rgba(0,0,0,0.3), 0 6px 20px -8px rgba(0,0,0,0.5);
   color-scheme: dark;
 }
@@ -116,12 +116,12 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --paper: #17201A; --paper-raised: #202B23; --paper-sunk: #131A15;
-    --ink: #EDEAE0; --ink-soft: #A8B4A6; --ink-faint: #6C7A6C;
+    --ink: #EDEAE0; --ink-soft: #A8B4A6; --ink-faint: #8B9987;
     --forest: #6FBFA8; --forest-dark: #8FD4BE;
     --moss: #7EBB8A; --moss-bg: #223226;
     --clay: #E28469; --clay-bg: #3A2620;
     --gold: #E0B85B; --gold-bg: #362B15;
-    --line: #33402F; --line-strong: #445040;
+    --line: #65795E; --line-strong: #788D6E;
     --shadow-card: 0 1px 2px rgba(0,0,0,0.3), 0 6px 20px -8px rgba(0,0,0,0.5);
     color-scheme: dark;
   }
@@ -225,6 +225,8 @@ button { font-family: inherit; }
   cursor: pointer;
 }
 .theme-toggle:hover { background: rgba(255,255,255,0.07); color: #FBFAF5; }
+.theme-toggle.sync-error { color: var(--clay); }
+.theme-toggle.sync-error:hover { color: var(--clay); }
 
 .main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .topbar {
@@ -434,6 +436,14 @@ label { display: block; font-size: 12.5px; font-weight: 600; color: var(--ink-so
   background: var(--gold-bg); color: var(--gold);
   padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 700;
 }
+
+.badge {
+  display: inline-flex; align-items: center; gap: 5px;
+  background: var(--paper-sunk); color: var(--ink-soft);
+  padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 700;
+}
+.badge-green { background: var(--moss-bg); color: var(--moss); }
+.badge-red { background: var(--clay-bg); color: var(--clay); }
 
 /* ---- Empty states ---- */
 .empty {
