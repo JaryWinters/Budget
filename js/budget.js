@@ -31,8 +31,8 @@
     var mvTotals = Transactions.monthTotals("mealvoucher", monthKeyStr);
     var totalIn = (budget.income || 0) + (budget.mealVoucherBudget || 0);
     var totalOut = bankTotals.net + mvTotals.net;
-    var confirmedIncome = Transactions.forMonth("bank", monthKeyStr)
-      .filter(function (t) { return t.flow === "income" && t.incomeStatus === "confirmed"; })
+    var actualIncome = Transactions.forMonth("bank", monthKeyStr)
+      .filter(function (t) { return t.flow === "income"; })
       .reduce(function (s, t) { return s + t.amount; }, 0);
     return {
       monthKey: monthKeyStr,
@@ -47,8 +47,7 @@
       mvNet: mvTotals.net,
       totalOut: totalOut,
       remaining: totalIn - totalOut,
-      confirmedIncome: confirmedIncome,
-      pendingIncomeCount: Transactions.pendingIncomeCount("bank") // global count, shown as a nudge
+      actualIncome: actualIncome
     };
   }
 

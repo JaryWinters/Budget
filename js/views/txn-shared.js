@@ -4,6 +4,12 @@
 (function () {
   "use strict";
 
+  var FLOW_OPTIONS = [
+    { value: "expense", label: "Uitgave" },
+    { value: "income", label: "Inkomen" },
+    { value: "refund", label: "Terugbetaling" }
+  ];
+
   function categoryPill(catId) {
     var cat = Categories.byId(catId);
     if (!cat) return "";
@@ -17,23 +23,41 @@
     }).join("");
   }
 
+  function flowSegmentedHTML(selected) {
+    return '<div class="segmented" role="radiogroup" aria-label="Type transactie">' + FLOW_OPTIONS.map(function (o) {
+      var isSel = o.value === selected;
+      return '<label class="segmented-opt' + (isSel ? " is-selected" : "") + '" data-flow="' + o.value + '">' +
+        '<input type="radio" name="flow" value="' + o.value + '"' + (isSel ? " checked" : "") + '>' + o.label + "</label>";
+    }).join("") + "</div>";
+  }
+
+  function wireFlowSegmented(modal) {
+    var opts = modal.querySelectorAll(".segmented-opt");
+    opts.forEach(function (opt) {
+      opt.querySelector("input").addEventListener("change", function () {
+        opts.forEach(function (o) { o.classList.remove("is-selected"); });
+        opt.classList.add("is-selected");
+      });
+    });
+  }
+
   function openTxnModal(account, txn, onSaved) {
     var isEdit = !!txn;
     var title = isEdit ? "Transactie bewerken" : "Transactie toevoegen";
-    var accountLabel = account === "bank" ? "bankrekening" : "maaltijdcheques";
     var d = txn ? txn.date : Util.todayISO();
     var amountAbs = txn ? Math.abs(txn.amount).toFixed(2).replace(".", ",") : "";
-    var isIncomeDefault = txn ? txn.amount > 0 : false;
+    var selectedFlow = txn ? txn.flow : "expense";
     var modal = UI.openModal(
       '<div class="modal-head"><h3>' + title + '</h3><button class="icon-btn" data-close-modal aria-label="Sluiten">' + Icon("x") + '</button></div>' +
       '<form id="txn-form">' +
+      '<div class="field"><label>Type</label>' + flowSegmentedHTML(selectedFlow) +
+      '<div class="help-text" id="flow-hint"></div></div>' +
       '<div class="field"><label>Beschrijving</label>' +
       '<input class="input" name="description" placeholder="bv. Colruyt Sint-Niklaas" value="' + Util.escapeHtml(txn ? txn.description : "") + '" required></div>' +
       '<div class="field-row">' +
       '<div class="field"><label>Datum</label><input class="input" type="date" name="date" value="' + d + '" required></div>' +
       '<div class="field"><label>Bedrag (€)</label><input class="input mono" name="amount" inputmode="decimal" placeholder="0,00" value="' + amountAbs + '" required></div>' +
       '</div>' +
-      '<div class="field"><label class="checkbox-row" style="display:flex;"><input type="checkbox" name="isIncome" ' + (isIncomeDefault ? "checked" : "") + '> Dit is inkomen (geld binnengekomen op mijn ' + accountLabel + ')</label></div>' +
       '<div class="field"><label>Categorie</label><select class="input" name="category">' + categorySelectOptions(txn ? txn.category : Categories.fallbackId()) + '</select></div>' +
       '<div class="field"><label>Notitie (optioneel)</label><input class="input" name="note" value="' + Util.escapeHtml(txn ? txn.note || "" : "") + '"></div>' +
       '<div class="modal-foot">' +
@@ -42,6 +66,17 @@
       '<button type="submit" class="btn btn-primary">' + Icon("check") + " Opslaan</button>" +
       "</div></form>"
     );
+
+    wireFlowSegmented(modal);
+    var hintEl = modal.querySelector("#flow-hint");
+    function updateHint() {
+      var flow = modal.querySelector('input[name="flow"]:checked').value;
+      hintEl.textContent = flow === "refund"
+        ? "Telt niet als inkomen, maar verlaagt de uitgaven van de gekozen categorie."
+        : flow === "income" ? "Telt mee als inkomen dat binnenkwam." : "Een gewone uitgave.";
+    }
+    modal.querySelectorAll('input[name="flow"]').forEach(function (r) { r.addEventListener("change", updateHint); });
+    updateHint();
 
     if (!isEdit) {
       var categoryTouched = false;
@@ -59,13 +94,14 @@
       var fd = new FormData(e.target);
       var amount = Util.parseAmount(fd.get("amount"));
       if (isNaN(amount)) { UI.toast("Vul een geldig bedrag in."); return; }
-      var isIncome = fd.get("isIncome") === "on";
-      amount = isIncome ? Math.abs(amount) : -Math.abs(amount);
+      var flow = fd.get("flow") || "expense";
+      amount = flow === "expense" ? -Math.abs(amount) : Math.abs(amount);
       var fields = {
         date: fd.get("date"),
         description: fd.get("description").trim(),
         counterparty: fd.get("description").trim(),
         amount: amount,
+        flow: flow,
         category: fd.get("category"),
         note: fd.get("note").trim()
       };

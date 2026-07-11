@@ -5,19 +5,12 @@
 
   var filterState = { bank: { q: "", category: "", month: "" }, mealvoucher: { q: "", category: "", month: "" } };
 
-  function accountTitle(account) { return account === "bank" ? "Bankrekening" : "Maaltijdcheques"; }
-
   function setTopbar(account, container) {
     document.getElementById("page-subtitle").textContent = account === "bank"
-      ? "Uitgaven en inkomsten van je bankrekening."
-      : "Uitgaven betaald met je maaltijdchequekaart.";
+      ? "Uitgaven en inkomsten van je bankrekening — handmatig bijgehouden."
+      : "Uitgaven betaald met je maaltijdchequekaart — handmatig bijgehouden.";
     var actions = document.getElementById("topbar-actions");
-    actions.innerHTML =
-      '<button class="btn btn-secondary" id="btn-import">' + Icon("upload") + " Importeer CSV</button>" +
-      '<button class="btn btn-primary" id="btn-add">' + Icon("plus") + " Toevoegen</button>";
-    actions.querySelector("#btn-import").addEventListener("click", function () {
-      CSVWizard.open(account, function () { render(container, account); });
-    });
+    actions.innerHTML = '<button class="btn btn-primary" id="btn-add">' + Icon("plus") + " Toevoegen</button>";
     actions.querySelector("#btn-add").addEventListener("click", function () {
       TxnShared.openTxnModal(account, null, function () { render(container, account); });
     });
@@ -25,13 +18,11 @@
 
   function render(container, account) {
     setTopbar(account, container);
-    var pending = Transactions.pendingIncomeList(account);
     var f = filterState[account];
     var months = Transactions.availableMonths();
 
     var all = Transactions.all(account);
     var filtered = all.filter(function (t) {
-      if (t.amount > 0 && t.incomeStatus === "pending") return false; // shown separately
       if (f.month && Util.monthKey(t.date) !== f.month) return false;
       if (f.category && t.category !== f.category) return false;
       if (f.q) {
@@ -44,13 +35,11 @@
     var groups = groupByMonth(filtered);
 
     container.innerHTML =
-      (pending.length ? pendingSectionHTML(pending) : "") +
       '<div class="card">' +
       filterBarHTML(f, months) +
       (all.length === 0 ? emptyStateHTML(account) : (filtered.length === 0 ? noResultsHTML() : groups.map(groupHTML).join(""))) +
       "</div>";
 
-    wirePendingSection(container, account);
     wireFilterBar(container, account, function () { render(container, account); });
     wireRows(container, account, function () { render(container, account); });
   }
@@ -63,38 +52,6 @@
       map[mk].push(t);
     });
     return Object.keys(map).sort().reverse().map(function (mk) { return { month: mk, items: map[mk] }; });
-  }
-
-  function pendingSectionHTML(pending) {
-    return '<div class="card" style="border-color: var(--gold); margin-bottom: 16px;">' +
-      '<div class="section-head"><div><h2>Te valideren</h2><div class="hint">Geld kwam binnen \u2014 is dit inkomen, of bijvoorbeeld een terugbetaling?</div></div></div>' +
-      '<div class="txn-list">' + pending.map(function (t) {
-        return '<div class="txn-row" style="grid-template-columns: 92px 1fr auto;">' +
-          '<div class="txn-date">' + Util.formatDateNL(t.date) + '</div>' +
-          '<div class="txn-desc"><div class="name">' + Util.escapeHtml(t.description || t.counterparty) + '</div>' +
-          '<div class="sub">' + Util.formatCurrency(t.amount) + '</div></div>' +
-          '<div class="flex gap-8">' +
-          '<button class="btn btn-secondary btn-sm" data-decline="' + t.id + '">Geen inkomen</button>' +
-          '<button class="btn btn-primary btn-sm" data-confirm="' + t.id + '">' + Icon("check") + " Is inkomen</button>" +
-          "</div></div>";
-      }).join("") + "</div></div>";
-  }
-
-  function wirePendingSection(container, account) {
-    container.querySelectorAll("[data-confirm]").forEach(function (b) {
-      b.addEventListener("click", function () {
-        Transactions.setIncomeStatus(account, b.getAttribute("data-confirm"), "confirmed");
-        UI.toast("Gemarkeerd als inkomen.");
-        render(container, account);
-      });
-    });
-    container.querySelectorAll("[data-decline]").forEach(function (b) {
-      b.addEventListener("click", function () {
-        Transactions.setIncomeStatus(account, b.getAttribute("data-decline"), "declined");
-        UI.toast("Gemarkeerd als niet-inkomen (telt als negatieve uitgave).");
-        render(container, account);
-      });
-    });
   }
 
   function filterBarHTML(f, months) {
@@ -120,7 +77,7 @@
   }
 
   function groupHTML(group) {
-    var total = group.items.reduce(function (s, t) { return s + (t.flow === "expense" ? -t.amount : t.amount); }, 0);
+    var total = group.items.reduce(function (s, t) { return s + (t.flow === "expense" ? -t.amount : t.flow === "refund" ? -t.amount : t.amount); }, 0);
     return '<div class="mt-14">' +
       '<div class="flex-between" style="padding:4px 4px 8px;">' +
       '<span class="text-sm text-soft" style="font-weight:600;text-transform:uppercase;letter-spacing:.04em;">' + Util.escapeHtml(Util.monthLabel(group.month)) + '</span>' +
@@ -131,14 +88,15 @@
   }
 
   function rowHTML(t) {
-    var isExpense = t.flow === "expense";
-    var declined = t.incomeStatus === "declined";
+    var amountClass = t.flow === "expense" ? "amount-neg" : t.flow === "refund" ? "amount-refund" : "amount-pos";
+    var flowLabel = t.flow === "refund" ? "Terugbetaling" : "";
     return '<div class="txn-row" data-id="' + t.id + '" role="button" tabindex="0">' +
       '<div class="txn-date">' + Util.formatDateNL(t.date) + '</div>' +
       '<div class="txn-desc"><div class="name">' + Util.escapeHtml(t.description || t.counterparty) + '</div>' +
-      '<div class="sub">' + (t.source === "manual" ? "Handmatig" : "Geïmporteerd") + (declined ? " \u00b7 gemarkeerd als niet-inkomen" : "") + (t.note ? " \u00b7 " + Util.escapeHtml(t.note) : "") + '</div></div>' +
+      (flowLabel || t.note ? '<div class="sub">' + [flowLabel, t.note ? Util.escapeHtml(t.note) : ""].filter(Boolean).join(" \u00b7 ") + '</div>' : "") +
+      '</div>' +
       '<div class="txn-cat">' + TxnShared.categoryPill(t.category) + '</div>' +
-      '<div class="txn-amount ' + (isExpense || declined ? "amount-neg" : "amount-pos") + '">' + Util.formatSignedCurrency(t.amount) + '</div>' +
+      '<div class="txn-amount ' + amountClass + '">' + Util.formatSignedCurrency(t.amount) + '</div>' +
       '<div class="txn-actions">' +
       '<button class="icon-btn" data-edit="' + t.id + '" aria-label="Bewerken">' + Icon("edit") + '</button>' +
       "</div></div>";
@@ -166,7 +124,7 @@
     return '<div class="empty">' +
       '<div class="empty-icon">' + Icon(account === "bank" ? "bank" : "meal") + '</div>' +
       '<h3>Nog geen ' + (account === "bank" ? "banktransacties" : "maaltijdchequetransacties") + '</h3>' +
-      '<p>Importeer een CSV-export om automatisch te starten, of voeg handmatig een transactie toe.</p>' +
+      '<p>Voeg je eerste transactie handmatig toe met de knop hierboven.</p>' +
       "</div>";
   }
 

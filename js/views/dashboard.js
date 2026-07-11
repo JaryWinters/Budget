@@ -16,7 +16,6 @@
     var month = App.state.month;
     setTopbar(month);
     var s = Budget.summary(month);
-    var pendingBank = Transactions.pendingIncomeList("bank");
     var hasBudget = s.budgetIncome > 0 || s.budgetMealVoucher > 0;
 
     var bankCats = Transactions.categoryBreakdown("bank", month);
@@ -35,7 +34,6 @@
     var savingsTotals = Savings.totals();
 
     container.innerHTML =
-      (pendingBank.length ? validateBannerHTML(pendingBank.length) : "") +
       (!hasBudget ? noBudgetPromptHTML(month) : "") +
       '<div class="grid-2">' +
       '<div>' + receiptCardHTML(s) + '</div>' +
@@ -64,18 +62,10 @@
     });
     var goBudgetBtn = container.querySelector("#go-budget");
     if (goBudgetBtn) goBudgetBtn.addEventListener("click", function () { App.navigate("budget"); });
-    var goValidateBtn = container.querySelector("#go-validate");
-    if (goValidateBtn) goValidateBtn.addEventListener("click", function () { App.navigate("bank"); });
     var quickAdd = container.querySelector("#quick-add");
     if (quickAdd) quickAdd.addEventListener("click", function () {
       TxnShared.openTxnModal("bank", null, function () { render(container); });
     });
-  }
-
-  function validateBannerHTML(count) {
-    return '<div class="validate-banner">' + Icon("alert") +
-      '<div class="txt"><strong>' + count + '</strong> mogelijke inkomst' + (count === 1 ? "" : "en") + ' op je bankrekening wachten op bevestiging.</div>' +
-      '<button class="btn btn-primary btn-sm" id="go-validate">Bekijken</button></div>';
   }
 
   function noBudgetPromptHTML(month) {
@@ -108,15 +98,15 @@
 
   function recentListHTML(list) {
     if (!list.length) {
-      return '<div class="empty"><div class="empty-icon">' + Icon("inbox") + '</div><h3>Nog geen transacties</h3><p>Importeer je bankrekening of maaltijdcheques, of voeg handmatig een uitgave toe.</p></div>';
+      return '<div class="empty"><div class="empty-icon">' + Icon("inbox") + '</div><h3>Nog geen transacties</h3><p>Voeg handmatig je eerste uitgave of inkomst toe.</p></div>';
     }
     return '<div class="txn-list">' + list.map(function (t) {
-      var isExpense = t.flow === "expense";
+      var amountClass = t.flow === "expense" ? "amount-neg" : t.flow === "refund" ? "amount-refund" : "amount-pos";
       return '<div class="txn-row">' +
         '<div class="txn-date">' + Util.formatDateNL(t.date) + '</div>' +
         '<div class="txn-desc"><div class="name">' + Util.escapeHtml(t.description || t.counterparty) + '</div><div class="sub">' + (t.account === "bank" ? "Bank" : "Maaltijdcheques") + '</div></div>' +
         '<div class="txn-cat">' + TxnShared.categoryPill(t.category) + '</div>' +
-        '<div class="txn-amount ' + (isExpense ? "amount-neg" : "amount-pos") + '">' + Util.formatSignedCurrency(t.amount) + '</div>' +
+        '<div class="txn-amount ' + amountClass + '">' + Util.formatSignedCurrency(t.amount) + '</div>' +
         '</div>';
     }).join("") + "</div>";
   }

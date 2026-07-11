@@ -1,14 +1,13 @@
 /* Grootboek — dataview.js
-   Grootboek werkt standaard volledig lokaal in je browser (geen server).
-   Deze pagina is het vangnet: een back-up maken/terugzetten, en optioneel
-   cloudsynchronisatie via je eigen Google Sheet inschakelen. */
+   Everything in Grootboek lives locally by default. This page connects it to a
+   Google Sheet (via a small Apps Script Web App you deploy once — see
+   /google-sheets/Code.gs) so the same data follows you across devices, plus a
+   manual JSON backup as a secondary safety net. */
 (function () {
   "use strict";
 
   function setTopbar() {
-    document.getElementById("page-subtitle").textContent = SheetsSync.isEnabled()
-      ? "Je gegevens synchroniseren via je eigen Google Sheet \u2014 beheer dat hier."
-      : "Al je gegevens staan enkel lokaal in deze browser \u2014 maak hier een back-up.";
+    document.getElementById("page-subtitle").textContent = "Koppel Google Sheets om je gegevens overal te gebruiken, of maak een handmatige back-up.";
     document.getElementById("topbar-actions").innerHTML = "";
   }
 
@@ -18,145 +17,29 @@
     var bankCount = d.accounts.bank.transactions.length;
     var mvCount = d.accounts.mealvoucher.transactions.length;
     var sizeKb = Math.round((JSON.stringify(d).length / 1024) * 10) / 10;
-    var syncEnabled = SheetsSync.isEnabled();
-    var cfg = SheetsSync.getConfig() || {};
+    var sync = Sheets.getStatus();
+    var configured = Sheets.isConfigured();
 
     container.innerHTML =
-      '<div class="card" style="border-color:var(--forest);">' +
-      '<div class="flex gap-10" style="align-items:flex-start;">' + Icon("info") +
-      '<p class="text-sm" style="margin:0;">' + (syncEnabled
-        ? "Cloudsync staat aan: je gegevens worden bewaard in je eigen Google Sheet en automatisch bijgewerkt op elk toestel waar je inlogt met dezelfde Sheet-koppeling. Maak voor de zekerheid toch af en toe een lokale back-up."
-        : "Grootboek draait standaard volledig in je browser: er is geen verplichte server en niets wordt ergens geüpload, tenzij je hieronder zelf cloudsync inschakelt. Zonder sync verlaten je gegevens dit apparaat niet vanzelf \u2014 maak dus regelmatig een back-up, zeker voor je van toestel wisselt of je browsergegevens wist.") +
-      "</p></div></div>" +
-
-      '<div class="card mt-14" id="sync-card">' +
-      '<div class="section-head"><div><h2>Cloudsynchronisatie (Google Sheets)</h2>' +
-      '<div class="hint">Optioneel \u2014 synchroniseer over meerdere toestellen via een Google Sheet die van jou blijft.</div></div>' +
-      '<span class="badge" id="sync-status-badge" style="' + (syncEnabled ? "" : "display:none;") + '"></span>' +
-      "</div>" +
-      (syncEnabled ? syncEnabledHTML(cfg) : syncSetupHTML(cfg)) +
-      "</div>" +
-
-      '<div class="grid-2 mt-14">' +
-      '<div class="card">' +
-      '<div class="section-head"><h2>Back-up maken</h2></div>' +
+      sheetsCardHTML(sync, configured) +
+      instructionsCardHTML() +
+      '<div class="card mt-14">' +
+      '<div class="section-head"><div><h2>Handmatige back-up (.json)</h2><div class="hint">Extra vangnet naast Google Sheets \u2014 handig vlak voor je iets groots verandert.</div></div></div>' +
       '<div class="grid-3" style="grid-template-columns:repeat(3,1fr);">' +
       statTile("Banktransacties", bankCount) + statTile("Maaltijdcheques", mvCount) + statTile("Grootte", sizeKb + " kB") +
       '</div>' +
-      '<button class="btn btn-primary btn-block mt-14" id="btn-export">' + Icon("download") + ' Exporteer back-up (.json)</button>' +
-      '</div>' +
-      '<div class="card">' +
-      '<div class="section-head"><h2>Back-up terugzetten</h2></div>' +
-      '<p class="text-sm text-soft">Kies een eerder geëxporteerd back-upbestand. Dit vervangt al je huidige gegevens in deze browser' + (syncEnabled ? " \u00e9n bij de volgende synchronisatie ook in je Google Sheet" : "") + '.</p>' +
+      '<div class="flex gap-10 mt-14" style="flex-wrap:wrap;">' +
+      '<button class="btn btn-secondary" id="btn-export">' + Icon("download") + ' Exporteer back-up (.json)</button>' +
       '<input type="file" id="import-file" accept=".json,application/json" style="display:none;">' +
-      '<button class="btn btn-secondary btn-block mt-8" id="btn-import">' + Icon("upload") + ' Kies back-upbestand\u2026</button>' +
+      '<button class="btn btn-secondary" id="btn-import">' + Icon("upload") + ' Kies back-upbestand\u2026</button>' +
       '</div></div>' +
 
       '<div class="card mt-14" style="border-color:var(--clay);">' +
       '<div class="section-head"><div><h2 style="color:var(--clay);">Gevarenzone</h2><div class="hint">Dit kan niet ongedaan worden gemaakt.</div></div></div>' +
-      '<button class="btn btn-danger" id="btn-reset">' + Icon("trash") + ' Alle gegevens wissen</button>' +
+      '<button class="btn btn-danger" id="btn-reset">' + Icon("trash") + ' Alle lokale gegevens wissen</button>' +
       '</div>';
 
-    wireBackupButtons(container);
-    wireSyncCard(container);
-  }
-
-  function syncSetupHTML(cfg) {
-    return (
-      '<p class="text-sm text-soft mt-8">Maak een kopie van een Google Sheet met een klein "Apps Script" erin (zie README \u2014 kopieer/plak-klaar, geen Google Cloud-account nodig), en vul hier de web-app-URL en je geheime code in.</p>' +
-      '<div class="field mt-8"><label>Web-app-URL</label><input class="input" id="sync-url" placeholder="https://script.google.com/macros/s/.../exec" value="' + Util.escapeHtml(cfg.url || "") + '"></div>' +
-      '<div class="field mt-8"><label>Geheime code</label><input class="input" id="sync-token" type="password" placeholder="dezelfde code als SHARED_SECRET in Code.gs" value="' + Util.escapeHtml(cfg.token || "") + '"></div>' +
-      '<div class="flex gap-10 mt-8">' +
-      '<button type="button" class="btn btn-secondary" id="btn-sync-test">' + Icon("refresh") + " Verbinding testen</button>" +
-      '<button type="button" class="btn btn-primary" id="btn-sync-enable">' + Icon("check") + " Sync inschakelen</button>" +
-      "</div>" +
-      '<div class="text-sm mt-8" id="sync-test-result"></div>'
-    );
-  }
-
-  function syncEnabledHTML(cfg) {
-    return (
-      '<div class="text-sm mt-8" id="sync-test-result"></div>' +
-      '<div class="flex gap-10 mt-8">' +
-      '<button type="button" class="btn btn-secondary" id="btn-sync-now">' + Icon("refresh") + " Nu synchroniseren</button>" +
-      '<button type="button" class="btn btn-ghost" id="btn-sync-disable">Sync loskoppelen</button>' +
-      "</div>" +
-      '<p class="help-text mt-8">Web-app-URL: <code style="word-break:break-all;">' + Util.escapeHtml(cfg.url || "") + "</code></p>"
-    );
-  }
-
-  function wireSyncCard(container) {
-    var badge = container.querySelector("#sync-status-badge");
-    function paintBadge(status) {
-      if (!badge) return;
-      var map = { syncing: ["Synchroniseren\u2026", ""], synced: ["Gesynchroniseerd", "badge-green"], error: ["Sync mislukt", "badge-red"], offline: ["Offline", "badge-red"] };
-      var m = map[status] || ["", ""];
-      badge.textContent = m[0];
-      badge.className = "badge " + m[1];
-      badge.style.display = m[0] ? "" : "none";
-    }
-    window.addEventListener("sync:status", function (e) { paintBadge(e.detail && e.detail.status); });
-    if (SheetsSync.isEnabled()) paintBadge("synced");
-
-    var testBtn = container.querySelector("#btn-sync-test");
-    if (testBtn) {
-      testBtn.addEventListener("click", function () {
-        var url = container.querySelector("#sync-url").value.trim();
-        var token = container.querySelector("#sync-token").value.trim();
-        var resultEl = container.querySelector("#sync-test-result");
-        if (!url || !token) { resultEl.textContent = "Vul eerst een URL en een code in."; return; }
-        resultEl.textContent = "Bezig met testen\u2026";
-        SheetsSync.testConnection({ url: url, token: token }).then(function () {
-          resultEl.innerHTML = "\u2713 Verbinding gelukt.";
-        }).catch(function (e) {
-          resultEl.textContent = "Mislukt: " + e.message;
-        });
-      });
-    }
-
-    var enableBtn = container.querySelector("#btn-sync-enable");
-    if (enableBtn) {
-      enableBtn.addEventListener("click", function () {
-        var url = container.querySelector("#sync-url").value.trim();
-        var token = container.querySelector("#sync-token").value.trim();
-        if (!url || !token) { UI.toast("Vul eerst een URL en een code in."); return; }
-        SheetsSync.setConfig({ url: url, token: token, enabled: true });
-        UI.toast("Sync ingeschakeld, eerste synchronisatie loopt\u2026");
-        SheetsSync.syncOnLoad().then(function () {
-          App.refreshCurrentPage();
-          App.renderNav();
-        });
-      });
-    }
-
-    var nowBtn = container.querySelector("#btn-sync-now");
-    if (nowBtn) {
-      nowBtn.addEventListener("click", function () {
-        var resultEl = container.querySelector("#sync-test-result");
-        resultEl.textContent = "Bezig\u2026";
-        SheetsSync.forcePush().then(function () { resultEl.textContent = "\u2713 Gesynchroniseerd."; });
-      });
-    }
-
-    var disableBtn = container.querySelector("#btn-sync-disable");
-    if (disableBtn) {
-      disableBtn.addEventListener("click", function () {
-        UI.confirmDialog({
-          title: "Sync loskoppelen?",
-          message: "Grootboek stopt met synchroniseren naar je Google Sheet. Je lokale gegevens in deze browser blijven gewoon staan; de Sheet zelf wordt niet gewist.",
-          okLabel: "Loskoppelen"
-        }).then(function (ok) {
-          if (!ok) return;
-          SheetsSync.clearConfig();
-          UI.toast("Sync losgekoppeld.");
-          App.refreshCurrentPage();
-          App.renderNav();
-        });
-      });
-    }
-  }
-
-  function wireBackupButtons(container) {
+    wireSheetsCard(container);
     container.querySelector("#btn-export").addEventListener("click", exportBackup);
     var fileInput = container.querySelector("#import-file");
     container.querySelector("#btn-import").addEventListener("click", function () { fileInput.click(); });
@@ -166,7 +49,7 @@
     container.querySelector("#btn-reset").addEventListener("click", function () {
       UI.confirmDialog({
         title: "Alle gegevens wissen?",
-        message: "Alle transacties, categorie\u00ebn, budgetten en spaarpotjes worden definitief verwijderd uit deze browser" + (SheetsSync.isEnabled() ? " \u00e9n, bij de volgende synchronisatie, ook uit je Google Sheet" : "") + ". Maak eerst een back-up als je twijfelt.",
+        message: "Alle transacties, categorie\u00ebn, budgetten en spaarpotjes worden definitief verwijderd uit deze browser. Dit heeft geen invloed op een gekoppelde Google Sheet. Maak eerst een back-up als je twijfelt.",
         danger: true, okLabel: "Ja, alles wissen"
       }).then(function (ok) {
         if (!ok) return;
@@ -176,6 +59,144 @@
         App.navigate("dashboard");
       });
     });
+  }
+
+  // ---- Google Sheets sync ----
+  function sheetsCardHTML(sync, configured) {
+    var statusLine;
+    if (!configured) {
+      statusLine = '<div class="sync-status"><span class="sync-dot off"></span>Nog niet gekoppeld.</div>';
+    } else if (sync.lastError) {
+      statusLine = '<div class="sync-status"><span class="sync-dot err"></span>Laatste synchronisatie mislukt: ' + Util.escapeHtml(sync.lastError) + '</div>';
+    } else if (sync.lastSyncedAt) {
+      statusLine = '<div class="sync-status"><span class="sync-dot ok"></span>Laatst gesynchroniseerd: ' + relativeTime(sync.lastSyncedAt) + '</div>';
+    } else {
+      statusLine = '<div class="sync-status"><span class="sync-dot off"></span>Gekoppeld, nog niet gesynchroniseerd.</div>';
+    }
+
+    return '<div class="card" style="border-color:var(--brand);">' +
+      '<div class="section-head"><div><h2>Google Sheets koppelen</h2>' +
+      '<div class="hint">Zo blijven je gegevens overal beschikbaar \u2014 ook op je GSM \u2014 zonder telkens een JSON-bestand te exporteren.</div></div></div>' +
+      '<form id="sheets-form">' +
+      '<div class="field"><label>Web App-URL</label>' +
+      '<input class="input mono" name="url" placeholder="https://script.google.com/macros/s/.../exec" value="' + Util.escapeHtml(sync.url || "") + '"></div>' +
+      '<div class="field"><label>Token</label>' +
+      '<input class="input mono" name="token" type="password" placeholder="je geheime code uit Code.gs" value="' + Util.escapeHtml(sync.token || "") + '"></div>' +
+      '<label class="checkbox-row mt-8" style="margin-bottom:14px;"><input type="checkbox" name="autoSync" ' + (sync.autoSync !== false ? "checked" : "") + '> Automatisch synchroniseren na elke wijziging</label>' +
+      '<div class="flex gap-8" style="flex-wrap:wrap;">' +
+      '<button type="submit" class="btn btn-primary">' + Icon("check") + ' Opslaan</button>' +
+      '<button type="button" class="btn btn-secondary" id="btn-ping">' + Icon("refresh") + ' Verbinding testen</button>' +
+      (configured ? '<button type="button" class="btn btn-secondary" id="btn-push">' + Icon("download") + ' Nu opslaan naar Sheets</button>' : "") +
+      (configured ? '<button type="button" class="btn btn-secondary" id="btn-pull">' + Icon("upload") + ' Nu ophalen van Sheets</button>' : "") +
+      (configured ? '<button type="button" class="btn btn-ghost" id="btn-disconnect">Ontkoppelen</button>' : "") +
+      '</div>' +
+      '<div class="mt-14">' + statusLine + '</div>' +
+      '</form></div>';
+  }
+
+  function instructionsCardHTML() {
+    return '<div class="card mt-14">' +
+      '<div class="section-head"><div><h2 style="font-size:15px;">Hoe stel ik dit in?</h2>' +
+      '<div class="hint">Eenmalig, ongeveer 5 minuten.</div></div></div>' +
+      '<ol class="text-sm text-soft" style="margin:0; padding-left:20px; display:flex; flex-direction:column; gap:6px;">' +
+      '<li>Maak een nieuw, leeg Google Sheet-bestand aan.</li>' +
+      '<li>Ga naar <strong>Extensies</strong> &gt; <strong>Apps Script</strong>.</li>' +
+      '<li>Plak de inhoud van <code>google-sheets/Code.gs</code> (bijgeleverd bij deze app) in het script.</li>' +
+      '<li>Verander <code>SYNC_TOKEN</code> bovenaan het script in je eigen geheime code.</li>' +
+      '<li><strong>Implementeren</strong> &gt; <strong>Nieuwe implementatie</strong> &gt; type "Webtoepassing" \u2014 Uitvoeren als: Ik \u2014 Toegang: Iedereen.</li>' +
+      '<li>Kopieer de Web App-URL (eindigt op <code>/exec</code>) en je token naar de velden hierboven.</li>' +
+      '</ol></div>';
+  }
+
+  function relativeTime(iso) {
+    var diffMs = Date.now() - new Date(iso).getTime();
+    var mins = Math.round(diffMs / 60000);
+    if (mins < 1) return "zonet";
+    if (mins < 60) return mins + " min geleden";
+    var hours = Math.round(mins / 60);
+    if (hours < 24) return hours + " u geleden";
+    var d = new Date(iso);
+    return Util.formatDateNL(d.toISOString().slice(0, 10)) + " om " + ("0" + d.getHours()).slice(-2) + ":" + ("0" + d.getMinutes()).slice(-2);
+  }
+
+  function wireSheetsCard(container) {
+    var form = container.querySelector("#sheets-form");
+    form.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var fd = new FormData(form);
+      Sheets.setConfig(fd.get("url"), fd.get("token"));
+      Sheets.setAutoSync(fd.get("autoSync") === "on");
+      UI.toast("Instellingen opgeslagen.");
+      render(container);
+    });
+
+    var pingBtn = container.querySelector("#btn-ping");
+    pingBtn.addEventListener("click", function () {
+      var fd = new FormData(form);
+      Sheets.setConfig(fd.get("url"), fd.get("token"));
+      setBusy(pingBtn, true);
+      Sheets.ping().then(function (res) {
+        setBusy(pingBtn, false);
+        UI.toast(res.ok ? "Verbinding gelukt \u2014 het script antwoordt." : "Verbinding gelukt, maar het script meldt een probleem.");
+      }).catch(function (err) {
+        setBusy(pingBtn, false);
+        UI.toast("Verbinding mislukt: " + err.message);
+      });
+    });
+
+    var pushBtn = container.querySelector("#btn-push");
+    if (pushBtn) pushBtn.addEventListener("click", function () {
+      setBusy(pushBtn, true);
+      Sheets.push().then(function () {
+        setBusy(pushBtn, false);
+        UI.toast("Opgeslagen naar Google Sheets.");
+        render(container);
+      }).catch(function (err) {
+        setBusy(pushBtn, false);
+        UI.toast("Opslaan mislukt: " + err.message);
+        render(container);
+      });
+    });
+
+    var pullBtn = container.querySelector("#btn-pull");
+    if (pullBtn) pullBtn.addEventListener("click", function () {
+      UI.confirmDialog({
+        title: "Ophalen van Google Sheets?",
+        message: "Je huidige lokale gegevens in deze browser worden vervangen door wat er in de gekoppelde Google Sheet staat.",
+        danger: true, okLabel: "Ophalen"
+      }).then(function (ok) {
+        if (!ok) return;
+        setBusy(pullBtn, true);
+        Sheets.pull().then(function (data) {
+          setBusy(pullBtn, false);
+          Store.replaceAll(data);
+          UI.toast("Gegevens opgehaald van Google Sheets.");
+          App.refreshCurrentPage();
+        }).catch(function (err) {
+          setBusy(pullBtn, false);
+          UI.toast("Ophalen mislukt: " + err.message);
+        });
+      });
+    });
+
+    var disconnectBtn = container.querySelector("#btn-disconnect");
+    if (disconnectBtn) disconnectBtn.addEventListener("click", function () {
+      UI.confirmDialog({
+        title: "Ontkoppelen?",
+        message: "Grootboek stopt met synchroniseren. Er wordt niets gewist uit je Google Sheet of uit deze browser.",
+        okLabel: "Ontkoppelen"
+      }).then(function (ok) {
+        if (!ok) return;
+        Sheets.setConfig("", "");
+        UI.toast("Ontkoppeld van Google Sheets.");
+        render(container);
+      });
+    });
+  }
+
+  function setBusy(btn, busy) {
+    btn.disabled = busy;
+    btn.style.opacity = busy ? 0.6 : "";
   }
 
   function statTile(label, value) {

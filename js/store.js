@@ -1,8 +1,6 @@
 /* Grootboek — store.js
    LocalStorage-backed data layer. Single source of truth for app state.
-   Alles staat standaard lokaal (geen verplichte server). Optioneel kan
-   sheetsSync.js deze data synchroniseren met een Google Sheet — zie
-   Gegevens-pagina voor die instelling. */
+   Everything lives in the browser (no server) — see Data-pagina for backup/export. */
 (function () {
   "use strict";
 
@@ -12,7 +10,7 @@
   var DEFAULT_CATEGORIES = [
     { id: "cat-boodschappen", name: "Boodschappen", icon: "shopping-cart", color: "#3F7250", keywords: ["colruyt", "delhaize", "aldi", "lidl", "carrefour", "okay", "spar", "intermarche", "cora", "makro"] },
     { id: "cat-huur", name: "Huur & Hypotheek", icon: "home", color: "#1B4B43", keywords: ["huur", "hypotheek"] },
-    { id: "cat-nuts", name: "Nutsvoorzieningen", icon: "bolt", color: "#AD7B21", keywords: ["luminus", "engie", "electrabel", "eneco", "telenet", "proximus", "orange belgium", "base ", "vivaqua", "farys", "water-link", "fluvius"] },
+    { id: "cat-nuts", name: "Nutsvoorzieningen", icon: "bolt", color: "#AD7B21", keywords: ["luminus", "engie", "electrabel", "eneco", "telenet", "proximus", "orange belgium", "base ", "vivaqua", "farys", "water-link", "fluvius", "de watergroep", "watergroep"] },
     { id: "cat-transport", name: "Transport & Brandstof", icon: "car", color: "#3B6E93", keywords: ["shell", "total", "esso", "q8", "lukoil", "nmbs", "sncb", "delijn", "de lijn", "uber", "cambio", "bolt.eu", "parking"] },
     { id: "cat-verzekering", name: "Verzekeringen", icon: "shield", color: "#5C4A9C", keywords: ["verzekering", "ethias", "axa", "dvv", "allianz", "baloise", "belfius insurance", "ag insurance"] },
     { id: "cat-gezondheid", name: "Gezondheid", icon: "heart", color: "#B14C7E", keywords: ["apotheek", "dokter", "huisarts", "tandarts", "mutualiteit", "ziekenfonds", "kine", "cm ", "partena"] },
@@ -34,11 +32,7 @@
       months: {},
       savings: { balance: 0, balanceHistory: [], jars: [] },
       csvProfiles: [],
-      settings: { theme: "auto", onboarded: false },
-      // Tijdstip (ISO) van de laatste lokale wijziging. Wordt gebruikt door de
-      // optionele Google Sheets-synchronisatie om te bepalen of de lokale cache
-      // dan wel de Sheet de nieuwste versie bevat ("laatste wijziging wint").
-      lastModified: ""
+      settings: { theme: "auto", onboarded: false }
     };
   }
 
@@ -72,14 +66,12 @@
     if (!d.savings.balanceHistory) d.savings.balanceHistory = [];
     d.csvProfiles = parsed.csvProfiles || [];
     d.settings = Object.assign({ theme: "auto", onboarded: false }, parsed.settings || {});
-    d.lastModified = parsed.lastModified || "";
     return d;
   }
 
   var saveTimer = null;
   function save() {
     try {
-      data.lastModified = new Date().toISOString();
       localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
       window.dispatchEvent(new CustomEvent("store:changed"));
     } catch (e) {
